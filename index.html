@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#070b14" />
+    <meta name="description" content="تحكّم بالأشكال ثلاثية الأبعاد باستخدام حركات يدك وأصابعك." />
+    <title>Hand Motion | تحكّم بحركة اليد</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <style>
+      :root { color-scheme: dark; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; background: #050811; color: #eef4ff; }
+      video, canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+      video { object-fit: cover; transform: scaleX(-1); filter: brightness(.52) saturate(.8); transition: opacity .25s; }
+      #scene { will-change: filter; pointer-events: none; }
+      #skeleton { pointer-events: none; }
+      .topbar { position: fixed; z-index: 5; top: max(14px, env(safe-area-inset-top)); left: 14px; right: 14px; display:flex; align-items:center; justify-content:space-between; gap:12px; pointer-events:none; }
+      .brand, .toolbar, .hud { background: rgba(8,14,27,.72); border: 1px solid rgba(160,190,255,.16); backdrop-filter: blur(16px); box-shadow: 0 8px 30px #0005; }
+      .brand { padding: 10px 14px; border-radius: 15px; }
+      .brand strong { display:block; font-size:14px; letter-spacing:.02em; }
+      .brand small { color:#9eacc6; font-size:11px; }
+      .toolbar { display:flex; gap:6px; padding:6px; border-radius:14px; pointer-events:auto; }
+      button { font:inherit; color:inherit; border:1px solid transparent; background:rgba(255,255,255,.07); border-radius:10px; padding:9px 11px; cursor:pointer; font-size:12px; transition:.2s; }
+      button:hover { background:rgba(125,249,255,.16); border-color:#7df9ff55; }
+      button:disabled { opacity:.45; cursor:wait; }
+      .primary { background:linear-gradient(135deg,#147d91,#6354c9); border:0; padding:12px 20px; font-weight:700; }
+      #hud { position:fixed; z-index:5; bottom:max(14px,env(safe-area-inset-bottom)); right:14px; left:14px; max-width:560px; margin:auto; text-align:center; padding:10px 14px; border-radius:13px; color:#dce9ff; font-size:12px; letter-spacing:.01em; }
+      #status { position:fixed; z-index:4; inset:0; display:grid; place-items:center; text-align:center; padding:24px; pointer-events:none; text-shadow:0 2px 16px #000; transition:opacity .35s; }
+      .panel { width:min(440px,100%); padding:26px 22px; border-radius:24px; background:rgba(7,13,27,.88); border:1px solid #9dbaff2c; backdrop-filter:blur(20px); box-shadow:0 24px 90px #0009; pointer-events:auto; }
+      .orb { width:58px; height:58px; margin:0 auto 14px; border-radius:19px; display:grid; place-items:center; font-size:28px; background:linear-gradient(135deg,#123e55,#5145a0); box-shadow:0 0 35px #46dfff35; }
+      .panel h1 { font-size:22px; margin:0 0 8px; }
+      .panel p { color:#aab8d2; font-size:13px; line-height:1.8; margin:0 0 18px; }
+      .tips { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:18px 0; text-align:right; }
+      .tip { padding:10px; border-radius:12px; background:#ffffff09; color:#b9c8e0; font-size:11px; line-height:1.6; }
+      .tip b { display:block; color:#7df9ff; font-size:12px; margin-bottom:3px; }
+      .actions { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; }
+      #error { color:#ffb3b3; font-size:12px; min-height:18px; margin-top:10px; }
+      .hidden { display:none !important; }
+      @media (max-width:600px) { .brand { padding:8px 10px; } .brand strong {font-size:12px} .brand small {font-size:10px} .toolbar {gap:4px} .toolbar button {padding:8px;font-size:11px} #hud {font-size:11px} }
+    </style>
+  </head>
+  <body>
+    <video id="cam" autoplay playsinline muted></video>
+    <canvas id="skeleton"></canvas>
+    <canvas id="scene"></canvas>
+    <header class="topbar">
+      <div class="brand"><strong>✦ HAND MOTION</strong><small>تحكّم ثلاثي الأبعاد بيدك</small></div>
+      <nav class="toolbar" aria-label="أدوات العرض">
+        <button id="cameraToggle" title="إظهار أو إخفاء الكاميرا">الكاميرا</button>
+        <button id="skeletonToggle" title="إظهار أو إخفاء نقاط اليد">الهيكل</button>
+        <button id="helpToggle" title="عرض طريقة الاستخدام">؟</button>
+      </nav>
+    </header>
+    <div id="status">
+      <section class="panel" id="welcome">
+        <div class="orb">✋</div>
+        <h1>خلّي إيدك تتحكّم بالمجسّم</h1>
+        <p>اسمح باستخدام الكاميرا، وارفع يدك أمامها حتى يبدأ التعرّف على الأصابع والحركات.</p>
+        <div class="tips">
+          <div class="tip"><b>✋ عدد الأصابع</b>يغيّر شكل المجسّم من خط إلى مكعّب وأشكال أخرى.</div>
+          <div class="tip"><b>🤏 ضم وافتح</b>استخدم اليد الثانية لتصغير المجسّم وتكبيره.</div>
+          <div class="tip"><b>↗ حركة سريعة</b>حرّك إصبعك بسرعة حتى تدوّر المجسّم.</div>
+          <div class="tip"><b>📱 أفضل تجربة</b>استخدم إضاءة جيدة وثبّت الهاتف.</div>
+        </div>
+        <div class="actions"><button class="primary" id="startButton">ابدأ بالكاميرا</button><button id="demoButton">جرّب العرض التجريبي</button></div>
+        <div id="error" role="status"></div>
+      </section>
+      <section class="panel hidden" id="helpPanel">
+        <div class="orb">✦</div><h1>طريقة التحكّم</h1>
+        <p>قرّب يدك من الكاميرا وخلي راحة اليد واضحة. اليد الأولى تحرّك المجسّم، واليد الثانية تتحكّم بالحجم والدوران.</p>
+        <div class="tips">
+          <div class="tip"><b>0 إلى 5 أصابع</b>تبديل شكل المجسّم.</div>
+          <div class="tip"><b>فتح اليد الثانية</b>تكبير المجسّم.</div>
+          <div class="tip"><b>قبضة أو قرصة</b>تصغير المجسّم.</div>
+          <div class="tip"><b>لف المعصم</b>إمالة المجسّم.</div>
+        </div>
+        <div class="actions"><button class="primary" id="closeHelp">رجوع</button></div>
+      </section>
+    </div>
+    <div id="hud" class="hidden">بانتظار اليد…</div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

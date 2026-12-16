@@ -1,0 +1,9 @@
+{
+  "appId": "com.hussein.handmotion",
+  "appName": "Hand Motion 3D",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "android": {
+    "allowMixedContent": false
+  }
+}
